@@ -29,6 +29,10 @@ It has failed if a time jumps, or if a value left over from an earlier program i
 - The cloud running (elapsed) time is never shown, and the clock-jump logic goes.
 - When the oven is paused and there is no time to show, the card shows "paused" in amber in its place.
 - The source is read from the values (approach A below).
+- An oven that can't be reached shows "offline", not off.
+- A finished program shows "finished" until the oven is switched off.
+- No searching for entities when a card is added; example entity names are enough.
+- Test on a temporary dashboard before merging, because HACS installs from `main`.
 
 ## Approaches
 
@@ -48,7 +52,11 @@ It has failed if a time jumps, or if a value left over from an earlier program i
 | Running, no timer | elapsed `09:36` | nothing |
 | Paused, timer set | remaining, amber, frozen | remaining, amber, frozen |
 | Paused, no timer | elapsed, amber, frozen | "paused", amber |
+| Finished | "finished", white | "finished", white |
+| Operation state `unavailable`, `unknown` or missing | "offline", dim | "offline", dim |
 | Any other state | nothing | nothing |
+
+When offline, the blue lines are off and no program, temperature or details are shown.
 
 Program, temperatures, preheat bar, door and progress work with both. The remote start icon needs the optional
 `remote_control_entity`. The local integration has no such sensor, so the card shows the connection icon there.
@@ -86,12 +94,13 @@ Check against test 2, paused at 10:30:14 UTC: the cloud finish time 10:35:34 giv
 
 - **Program icon and label:** look up by a normalised key (lower case, `.` and `_` removed), so
   `Cooking.Oven.Program.HeatingMode.HotAir` and `cooking_oven_program_heatingmode_hotair` match the same entry.
-- **Operation state:** `unavailable`, `unknown` or a missing entity counts as `inactive`.
+- **Operation state:** `unavailable`, `unknown` or a missing entity becomes a new `offline` state. A missing entity
+  used to count as `inactive`, so its existing test changes.
 - **Progress:** unchanged (100 is hidden); decimals such as `40.0` already work.
 - **Setpoint:** a `sensor` or a `number` entity. No code change expected, but it gets a test.
 - **Config:** the same `*_entity` keys. `elapsed_time_entity` stays optional; its "unused" notes in the editor and
   types become "local integration only".
-- **New card defaults (`getStubConfig`):** use a local oven found in HA, else a cloud one, else local placeholders.
+- **New card defaults (`getStubConfig`):** fixed example names in the local integration's format.
 - **README:** an example config for each integration, and what each one shows.
 - **Version:** 0.2.0.
 
@@ -100,9 +109,18 @@ Check against test 2, paused at 10:30:14 UTC: the cloud finish time 10:35:34 giv
 - Time calculations for both formats and all three units: running, paused, reloaded while paused, duration
   changed while paused, leftover values, and the last seconds of a timer. Use values from the test log.
 - Program lookup and operation state in both formats, including `unavailable`.
-- The existing tests still pass, except those for the removed clock helpers.
-- Live, on the real oven, once with only local entities configured and once with only cloud ones: no timer, timer,
-  pause and resume, page reload while paused, finish, and switching off mid-timer followed by a run without one.
+- The existing tests still pass, except those for the removed clock helpers and the missing-entity one above.
+- Live, on the real oven, with the two cards below side by side: no timer, timer, pause and resume, page reload while
+  paused, finish, and switching off mid-timer followed by a run without one.
+
+## Rollout
+
+1. Build on the `either-integration` branch and load that build from its own path in HA, not over the HACS copy.
+2. Put two cards on a temporary dashboard: one with only local entities, one with only cloud ones. This has to happen
+   before the cloud integration is removed (HASS-53).
+3. Merge to `main` once both pass, update through HACS, then remove the temporary dashboard and test build.
+
+The card is on no dashboard today; where it goes is decided after the test.
 
 ## Left to the builder
 
@@ -113,3 +131,9 @@ out), so it can be tested without rendering the card.
 
 The countdown compares HA's timestamps with the browser's clock, as it does today, so a device whose clock is wrong
 shows a time that is off by the same amount. More than 90 s off can hide local times.
+
+If the oven loses its connection while running, the local integration keeps its last state for up to 5 minutes. The
+time disappears after 90 s, and "offline" shows once the integration gives up.
+
+The cloud integration can correct its finish time by 2–3 s near the end of a timer (seen once in the log), which
+shows as a small skip.

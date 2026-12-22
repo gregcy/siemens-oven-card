@@ -15,7 +15,7 @@ shows. The card element only renders its result. State and program lookups in `s
 
 ## Global Constraints
 
-- Work on branch `either-integration`. Don't push or merge to `main` before Task 5 passes: HACS installs from `main`.
+- Work on branch `either-integration`. Don't push or merge to `main` before Task 6 passes: HACS installs from `main`.
 - Read the source from the values, never from entity IDs. Never assume both integrations exist.
 - Keep the `*_entity` config keys; `elapsed_time_entity` stays optional.
 - Times show only in `run` and `pause`. Leftover limit 90 s; end-of-timer grace 10 s.
@@ -95,16 +95,16 @@ it('reads local decimals and a number setpoint', () => {
 
 **Interfaces**
 - Consumes: `getOperationState` from Task 1.
-- Produces, replacing the old `TimerInfo`:
+- Produces the new type `TimeSlot`. The old `TimerInfo` stays until Task 3, because the card still uses it:
 
 ```ts
-export interface TimerInfo {
+export interface TimeSlot {
   text: string;                                        // '' = show nothing
   kind: 'remaining' | 'elapsed' | 'message' | 'none';
   colorClass: 'green' | 'amber' | 'dim';               // 'green' is the existing class that renders white
   hourFormat: boolean;
 }
-export function getTimerInfo(hass: HomeAssistant, config: SiemensOvenCardConfig, nowMs: number): TimerInfo
+export function getTimerInfo(hass: HomeAssistant, config: SiemensOvenCardConfig, nowMs: number): TimeSlot
 ```
 
 `formatTime` and `isHourFormat` stay. `getRemainingSeconds`, `parseElapsedToSeconds` and `getSecondsSince` are removed
@@ -144,14 +144,14 @@ in Task 3, once the card no longer uses them.
   - Accept a timestamp only when it matches `/^\d{4}-\d{2}-\d{2}T/`, and a number only when the unit is `s`, `min` or `h`.
   - Clamp the age of a numeric time (reference − `last_updated`) to at least 0, and ignore it above 90 s.
   - Round to whole seconds before calling `formatTime` and `isHourFormat`; show negative remaining as 0.
-- [ ] **Step 4:** Run `npm test`. Expected: PASS.
+- [ ] **Step 4:** Run `npm test && npx tsc --noEmit`. Expected: PASS, no type errors.
 - [ ] **Step 5:** Commit: `feat: work out times from HA states only`
 
 ### Task 3: Render it, and remove the old clock
 
-**Files:** Modify `src/siemens-oven-card.ts`, `src/timer.ts`, `test/timer.test.ts`
+**Files:** Modify `src/siemens-oven-card.ts`, `src/timer.ts`, `src/types.ts`, `test/timer.test.ts`
 
-**Consumes:** `getTimerInfo`, `TimerInfo`, `isPanelActive`, `getProgramLabel`
+**Consumes:** `getTimerInfo`, `TimeSlot`, `isPanelActive`, `getProgramLabel`
 
 - [ ] **Step 1:** Delete `_getTimerInfo` and every `_last*`, `_prev*` and `_resume*` field. Call
   `getTimerInfo(this.hass, this._config, Date.now())` in `_renderTopBar`. Keep the one-second tick.
@@ -159,7 +159,8 @@ in Task 3, once the card no longer uses them.
   `green` (as now, it is hidden while paused). Render `text` in the existing `.top-timer` span.
 - [ ] **Step 3:** Use `isPanelActive` for both `bar-active` classes. Render an empty `zone-icon` for `offline`. Use
   `getProgramLabel` in place of `PROGRAM_LABEL_MAP`.
-- [ ] **Step 4:** Delete `getRemainingSeconds`, `parseElapsedToSeconds` and `getSecondsSince`, with their tests.
+- [ ] **Step 4:** Delete `getRemainingSeconds`, `parseElapsedToSeconds` and `getSecondsSince`, with their tests, and the
+  old `TimerInfo` type.
 - [ ] **Step 5:** Run `npm test && npx tsc --noEmit && npm run build`. Expected: all pass with no type errors.
   `grep -nE '_resume|_last|_prev' src/*.ts` finds nothing.
 - [ ] **Step 6:** Commit the source, without `dist/`: `refactor: drop the card's own clock`
@@ -194,7 +195,22 @@ in Task 3, once the card no longer uses them.
   `grep -c '0\.2\.0' dist/siemens-oven-card.js` prints at least 1.
 - [ ] **Step 6:** Commit, including `dist/`: `feat: support either integration (0.2.0)`
 
-### Task 5: Live test (with Greg at the oven)
+### Task 5: Preview every state, then review
+
+Nothing goes into HA before both are done.
+
+- [ ] **Step 1:** Make a throwaway page (not committed) that loads `dist/siemens-oven-card.js` with made-up states, one
+  card per row of the spec's "What is shown" table, for local and for cloud, plus offline with an `unknown` and a
+  missing entity. Serve the repo locally and open it in a browser.
+- [ ] **Step 2:** Check each card against the table, that offline has no blue lines, program, temperature or details,
+  that paused times stand still and running ones move, and that the console has no errors.
+- [ ] **Step 3:** One fresh reviewer checks the whole branch against the spec. Fix what matters, test first, and rebuild.
+
+### Task 6: Live test (with Greg at the oven)
+
+Claude starts the programs and switches the oven off from HA, over the local integration, and asks Greg before each
+start. Greg is near the oven throughout: he makes sure it is empty, handles the door and the pause button, and compares
+the display.
 
 HA loads every resource on every dashboard, and a card name can be registered only once. The test copy therefore gets
 its own name, so it can't clash with the installed 0.1.0.
@@ -204,17 +220,18 @@ its own name, so it can't clash with the installed 0.1.0.
   Expected: the output registers `siemens-oven-card-test` and `siemens-oven-card-test-editor`, and still contains
   `/hacsfiles/siemens-oven-card` (the images haven't changed).
 - [ ] **Step 2:** Copy it to `/config/www/oven-test/siemens-oven-card-test.js`, add
-  `/local/oven-test/siemens-oven-card-test.js` as a module resource, and create a temporary dashboard `oven-test` with
+  `/local/oven-test/siemens-oven-card-test.js?v=1` as a module resource, and create a temporary dashboard `oven-test` with
   two `custom:siemens-oven-card-test` cards named "Local" and "Cloud", each with only its own integration's entities.
+  After every rebuild, raise the number after `?v=`, or the browser may keep the old copy.
 - [ ] **Step 3:** With the oven off, check that both cards look the same and the browser console has no errors.
-- [ ] **Step 4:** Greg runs the oven; compare both cards with the oven's display and the spec's table:
+- [ ] **Step 4:** Run the oven; compare both cards with the oven's display and the spec's table:
   1. No timer: open and close the door, then pause and resume. Reload the page during the pause.
   2. 5-minute timer: pause and resume, reload the page during the pause, let it finish, then switch off.
-  3. 20-minute timer, switched off after about 1 minute; then straight away a run without a timer. The local card
-     must not show the old remaining time.
+  3. 20-minute timer, switched off after about 1 minute; then a run without a timer, started well within 90 seconds
+     of switching off. The local card must not show the old remaining time.
 - [ ] **Step 5:** Fix anything that fails, starting with a test in Task 2's style, and repeat that part.
 
-### Task 6: Release (only with Greg's OK)
+### Task 7: Release (only with Greg's OK)
 
 - [ ] **Step 1:** Merge `either-integration` into `main` and push.
 - [ ] **Step 2:** Update the card in HACS and check that the console shows `v0.2.0`.

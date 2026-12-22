@@ -49,11 +49,14 @@ export function getTimerInfo(hass: HomeAssistant, config: SiemensOvenCardConfig,
   if (opState !== 'run' && opState !== 'pause') return NOTHING;
 
   const paused = opState === 'pause';
-  const pausedAt = Date.parse(hass.states[config.operation_state_entity].last_changed);
+  const changedAt = Date.parse(hass.states[config.operation_state_entity].last_changed);
   // The moment a time is worked out for. In a pause it stands still, except that a time updated
   // during the pause (the duration was changed) counts from that update.
   const referenceFor = (entity: HassEntity): number =>
-    paused ? Math.max(pausedAt, Date.parse(entity.last_updated)) : nowMs;
+    paused ? Math.max(changedAt, Date.parse(entity.last_updated)) : nowMs;
+  // A value sent during a pause isn't sent again on resuming if it hasn't changed, so while running,
+  // a numeric time counts from the resume at the earliest. Otherwise the pause would count too.
+  const countsFrom = paused ? -Infinity : changedAt;
   const time = (kind: 'remaining' | 'elapsed', seconds: number): TimeSlot => ({
     text: formatTime(seconds),
     kind,
@@ -63,14 +66,14 @@ export function getTimerInfo(hass: HomeAssistant, config: SiemensOvenCardConfig,
 
   const remainingEntity = hass.states[config.remaining_time_entity];
   if (remainingEntity) {
-    const seconds = getRemaining(remainingEntity, referenceFor(remainingEntity));
+    const seconds = getRemaining(remainingEntity, referenceFor(remainingEntity), countsFrom);
     if (seconds !== null && seconds >= -TIMER_END_GRACE_SECONDS) return time('remaining', Math.max(0, seconds));
   }
 
   const elapsedEntity = config.elapsed_time_entity ? hass.states[config.elapsed_time_entity] : undefined;
   if (elapsedEntity) {
-    const reported = readNumericTime(elapsedEntity, referenceFor(elapsedEntity));
-    if (reported) return time('elapsed', Math.round(reported.seconds + reported.age));
+    const reported = readNumericTime(elapsedEntity, referenceFor(elapsedEntity), countsFrom);
+    if (reported) return time('elapsed', Math.round(reported.seconds + reported.since));
   }
 
   return paused ? message('paused', 'amber') : NOTHING;
@@ -81,21 +84,29 @@ function message(text: string, colorClass: TimeSlot['colorClass']): TimeSlot {
 }
 
 /** Whole seconds left at the reference moment, negative once the timer has ended. */
-function getRemaining(entity: HassEntity, referenceMs: number): number | null {
+function getRemaining(entity: HassEntity, referenceMs: number, countsFromMs: number): number | null {
   if (/^\d{4}-\d{2}-\d{2}T/.test(entity.state)) {
     const seconds = Math.round((Date.parse(entity.state) - referenceMs) / 1000);
     return Number.isFinite(seconds) ? seconds : null;
   }
-  const reported = readNumericTime(entity, referenceMs);
-  return reported && Math.round(reported.seconds - reported.age);
+  const reported = readNumericTime(entity, referenceMs, countsFromMs);
+  return reported && Math.round(reported.seconds - reported.since);
 }
 
-/** Reads a number with a time unit, and its age in seconds. Null if it isn't one, or is left over. */
-function readNumericTime(entity: HassEntity, referenceMs: number): { seconds: number; age: number } | null {
+/**
+ * Reads a number with a time unit, and the seconds since then that count: from its last update, but
+ * not from before countsFromMs. Null if it isn't such a number, or is left over.
+ */
+function readNumericTime(
+  entity: HassEntity,
+  referenceMs: number,
+  countsFromMs: number
+): { seconds: number; since: number } | null {
   const perUnit = SECONDS_PER_UNIT.get(entity.attributes.unit_of_measurement as string);
   if (perUnit === undefined || entity.state.trim() === '') return null;
   const seconds = Number(entity.state) * perUnit;
-  const age = Math.max(0, (referenceMs - Date.parse(entity.last_updated)) / 1000);
-  if (!Number.isFinite(seconds) || !(age <= MAX_AGE_SECONDS)) return null;
-  return { seconds, age };
+  const updatedAt = Date.parse(entity.last_updated);
+  const secondsSince = (ms: number): number => Math.max(0, (referenceMs - ms) / 1000);
+  if (!Number.isFinite(seconds) || !(secondsSince(updatedAt) <= MAX_AGE_SECONDS)) return null;
+  return { seconds, since: secondsSince(Math.max(updatedAt, countsFromMs)) };
 }

@@ -137,7 +137,7 @@ describe('getTimerInfo: timer set', () => {
 
 describe('getTimerInfo: no timer', () => {
   it('counts up from the local elapsed time', () => {
-    expect(info(RUN, { remaining: ['unavailable', '10:19:00'], elapsed: ['9.6', '10:19:49', 'min'] }, '10:19:59'))
+    expect(info(['run', '10:19:49'], { remaining: ['unavailable', '10:09:19'], elapsed: ['9.6', '10:19:49', 'min'] }, '10:19:59'))
       .toMatchObject(shows('09:46', 'elapsed', 'green'));
   });
 
@@ -164,6 +164,22 @@ describe('getTimerInfo: no timer', () => {
   it("doesn't go below the reported time when the browser's clock is behind", () => {
     expect(info(RUN, { remaining: ['unavailable', NOW], elapsed: ['9.6', NOW + 5000, 'min'] }, NOW))
       .toMatchObject(shows('09:36', 'elapsed', 'green'));
+  });
+});
+
+// Oven test of 2026-12-22: paused at 19:52:53, the value was sent once more during the pause, and
+// not again on resuming, because it hadn't changed.
+describe('getTimerInfo: resumed with a value sent during the pause', () => {
+  const RESUMED: OpState = ['run', '19:53:36'];
+
+  it.each([['19:53:36', '00:16'], ['19:53:46', '00:26']])('elapsed time at %s doesn\'t count the pause', (now, text) => {
+    expect(info(RESUMED, { elapsed: ['0.266666666666667', '19:53:01', 'min'] }, now))
+      .toMatchObject(shows(text, 'elapsed', 'green'));
+  });
+
+  it('remaining time doesn\'t count the pause', () => {
+    expect(info(RESUMED, { remaining: ['300', '19:53:01', 's'] }, '19:53:46'))
+      .toMatchObject(shows('04:50', 'remaining', 'green'));
   });
 });
 

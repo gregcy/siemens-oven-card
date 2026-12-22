@@ -74,10 +74,13 @@ This freezes the time during a pause and still works after a page reload.
 | Value | Seconds |
 |---|---|
 | Remaining, timestamp (cloud) | timestamp − reference |
-| Remaining, number with unit (local) | value in seconds − (reference − `last_updated`) |
-| Elapsed, number with unit (local) | value in seconds + (reference − `last_updated`) |
+| Remaining, number with unit (local) | value in seconds − (reference − counted from) |
+| Elapsed, number with unit (local) | value in seconds + (reference − counted from) |
 | Elapsed, `h:mm` text (cloud) | ignored |
 
+- **Counted from:** the entity's `last_updated`, but while running never earlier than the operation state's
+  `last_changed`. A value sent during a pause isn't sent again on resuming if it hasn't changed, so counting from
+  `last_updated` alone would add the pause (seen in the live test of 2026-12-22: 35 s ahead for 25 s).
 - **Units:** `s`, `min` and `h`, because the display unit can be changed in HA. A number with any other unit, or
   none, is ignored.
 - **Leftover values:** a numeric time whose `last_updated` is more than 90 s before the reference is ignored. The

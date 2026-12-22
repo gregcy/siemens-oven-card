@@ -85,8 +85,9 @@ This freezes the time during a pause and still works after a page reload.
   before the pause (seen for 4 s in the live test of 2026-12-22, over a minute too early).
 - **Units:** `s`, `min` and `h`, because the display unit can be changed in HA. A number with any other unit, or
   none, is ignored.
-- **Leftover values:** a numeric time whose `last_updated` is more than 90 s before the reference is ignored. The
-  local integration refreshes times at least once a minute, but keeps old ones after a program ends.
+- **Old values:** a numeric time counted from more than 90 s before the reference is ignored. The local integration
+  refreshes times at least once a minute while running. It keeps old ones after a program ends, but clears them in the
+  same second the next one starts (checked on 2026-12-22 with a 20-minute timer switched off early).
 - **Order:** remaining if there is one, otherwise elapsed, otherwise "paused" (`pause` only) or nothing.
 - **End of a timer:** a remaining time between 0 and −10 s shows `00:00`, so the card doesn't flip to elapsed just
   before the oven reports `finished`. Below −10 s it is ignored.

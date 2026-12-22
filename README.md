@@ -60,6 +60,9 @@ cavity_temp_entity: sensor.siemens_hb676g5s6_68a40e6a233e_cooking_oven_status_cu
 setpoint_temp_entity: sensor.siemens_hb676g5s6_68a40e6a233e_cooking_oven_option_setpointtemperature
 program_progress_entity: sensor.siemens_hb676g5s6_68a40e6a233e_bsh_common_option_programprogress
 door_entity: binary_sensor.siemens_hb676g5s6_68a40e6a233e_bsh_common_status_doorstate
+connected_entity: binary_sensor.siemens_hb676g5s6_68a40e6a233e_connected                                              # optional
+childlock_entity: binary_sensor.siemens_hb676g5s6_68a40e6a233e_bsh_common_setting_childlock                           # optional
+remote_control_entity: binary_sensor.siemens_hb676g5s6_68a40e6a233e_bsh_common_status_remotecontrolstartallowed       # optional, cloud only
 name: Oven            # optional
 ```
 

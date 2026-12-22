@@ -3,8 +3,8 @@ import type { HassEntity, HomeAssistant, SiemensOvenCardConfig, TimeSlot } from 
 
 const SECONDS_PER_UNIT = new Map([['s', 1], ['min', 60], ['h', 3600]]);
 
-// The local integration refreshes its times at least once a minute, but keeps the last ones
-// after a program ends. Anything older than this is left over from an earlier program.
+// The local integration refreshes its times at least once a minute while running, so a time that
+// hasn't been for longer than this can't be trusted. (It clears old times when a program starts.)
 const MAX_AGE_SECONDS = 90;
 
 // How long a finished timer keeps showing 00:00 while the oven hasn't reported 'finished' yet.
@@ -101,7 +101,7 @@ function getRemaining(entity: HassEntity, referenceMs: number, countsFromMs: num
 
 /**
  * Reads a number with a time unit, and the seconds since then that count: from its last update, but
- * not from before countsFromMs. Null if it isn't such a number, or is left over.
+ * not from before countsFromMs. Null if it isn't such a number, or is too old.
  */
 function readNumericTime(
   entity: HassEntity,
@@ -111,8 +111,7 @@ function readNumericTime(
   const perUnit = SECONDS_PER_UNIT.get(entity.attributes.unit_of_measurement as string);
   if (perUnit === undefined || entity.state.trim() === '') return null;
   const seconds = Number(entity.state) * perUnit;
-  const updatedAt = Date.parse(entity.last_updated);
-  const secondsSince = (ms: number): number => Math.max(0, (referenceMs - ms) / 1000);
-  if (!Number.isFinite(seconds) || !(secondsSince(updatedAt) <= MAX_AGE_SECONDS)) return null;
-  return { seconds, since: secondsSince(Math.max(updatedAt, countsFromMs)) };
+  const since = Math.max(0, (referenceMs - Math.max(Date.parse(entity.last_updated), countsFromMs)) / 1000);
+  if (!Number.isFinite(seconds) || !(since <= MAX_AGE_SECONDS)) return null;
+  return { seconds, since };
 }

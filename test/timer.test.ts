@@ -102,6 +102,20 @@ describe('getTimerInfo: timer set', () => {
     }, '10:29:55')).toMatchObject(shows('05:40', 'remaining', 'green'));
   });
 
+  it('shows whole seconds when now is between two', () => {
+    expect(info(RUN, { remaining: ['2026-12-20T10:35:35+00:00', '10:29:50'] }, at('10:29:54') + 600))
+      .toMatchObject(shows('05:40', 'remaining', 'green'));
+  });
+
+  it('freezes at the start of the pause, not at a later update of the operation state', () => {
+    const states: Record<string, HassEntity> = {
+      'sensor.op': { state: 'pause', attributes: {}, last_changed: '2026-12-20T10:30:14Z', last_updated: '2026-12-20T10:30:40Z' },
+      'sensor.remaining': { state: '2026-12-20T10:35:34+00:00', attributes: {}, last_changed: '2026-12-20T10:29:55Z', last_updated: '2026-12-20T10:29:55Z' },
+    };
+    const config = { operation_state_entity: 'sensor.op', remaining_time_entity: 'sensor.remaining' } as SiemensOvenCardConfig;
+    expect(getTimerInfo({ language: 'en', states }, config, at('10:30:50'))).toMatchObject(shows('05:20', 'remaining', 'amber'));
+  });
+
   it('freezes the local remaining time while paused', () => {
     expect(info(PAUSED, { remaining: ['0.0891666666666667', '10:30:13', 'h'] }, '10:30:50'))
       .toMatchObject(shows('05:20', 'remaining', 'amber'));
@@ -177,6 +191,11 @@ describe('getTimerInfo: resumed with a value sent during the pause', () => {
       .toMatchObject(shows(text, 'elapsed', 'green'));
   });
 
+  it('is shown right away after a long pause', () => {
+    expect(info(['run', '20:03:36'], { elapsed: ['0.266666666666667', '19:53:01', 'min'] }, '20:03:46'))
+      .toMatchObject(shows('00:26', 'elapsed', 'green'));
+  });
+
   it('remaining time doesn\'t count the pause', () => {
     expect(info(RESUMED, { remaining: ['300', '19:53:01', 's'] }, '19:53:46'))
       .toMatchObject(shows('04:50', 'remaining', 'green'));
@@ -232,6 +251,10 @@ describe('getTimerInfo: values left over from an earlier program', () => {
 describe('getTimerInfo: other values', () => {
   it('says offline when the oven cannot be reached', () => {
     expect(info(['unavailable', '10:29:58'], {}, NOW)).toMatchObject(shows('offline', 'message', 'dim'));
+  });
+
+  it('ignores a timestamp that is not a real date', () => {
+    expect(info(RUN, { remaining: ['2026-99-99T00:00:00', NOW] }, NOW)).toMatchObject(NOTHING);
   });
 
   it.each([['9.6', 'min'], ['576', 's'], ['0.16', 'h']])('reads %s %s', (state, unit) => {

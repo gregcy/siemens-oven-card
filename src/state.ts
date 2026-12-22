@@ -1,13 +1,26 @@
-import { PROGRAM_ICON_MAP } from './const';
+import { PROGRAM_ICON_MAP, PROGRAM_LABEL_MAP } from './const';
 import type { HomeAssistant, OperationState, SiemensOvenCardConfig } from './types';
 
 const ACTIVE_STATES: OperationState[] = ['run', 'pause'];
 
+/** Makes "Cooking.Oven.Program.X" (cloud) and "cooking_oven_program_x" (local) the same key. */
+function normaliseProgram(program: string): string {
+  return program.toLowerCase().replace(/[._]/g, '');
+}
+
+function byNormalisedProgram(map: Record<string, string>): Map<string, string> {
+  return new Map(Object.entries(map).map(([program, value]) => [normaliseProgram(program), value]));
+}
+
+const PROGRAM_ICONS = byNormalisedProgram(PROGRAM_ICON_MAP);
+const PROGRAM_LABELS = byNormalisedProgram(PROGRAM_LABEL_MAP);
+
 /**
  * Returns the current operation state of the oven.
- * home-connect-hass reports full BSH enum strings, e.g.:
+ * The cloud integration reports full BSH enum strings, e.g.:
  * "BSH.Common.EnumType.OperationState.Run" → we extract "Run" and lowercase it → "run"
- * Falls back to 'inactive' if the entity is missing.
+ * The local integration reports "run" directly.
+ * Returns 'offline' if the entity is missing, unavailable or unknown.
  */
 export function getOperationState(
   hass: HomeAssistant,
@@ -16,7 +29,13 @@ export function getOperationState(
   const raw = hass.states[config.operation_state_entity]?.state ?? '';
   const parts = raw.split('.');
   const segment = parts[parts.length - 1]?.toLowerCase() ?? '';
-  return (segment || 'inactive') as OperationState;
+  if (!segment || segment === 'unavailable' || segment === 'unknown') return 'offline';
+  return segment as OperationState;
+}
+
+/** Returns true when the oven's panel is lit (the blue lines are on). */
+export function isPanelActive(opState: OperationState): boolean {
+  return opState !== 'inactive' && opState !== 'offline';
 }
 
 /**
@@ -24,8 +43,13 @@ export function getOperationState(
  * Uses resourcesPath to support both HACS and manual installs.
  */
 export function getProgramIconPath(programState: string, resourcesPath: string): string | null {
-  const filename = PROGRAM_ICON_MAP[programState];
+  const filename = PROGRAM_ICONS.get(normaliseProgram(programState));
   return filename ? `${resourcesPath}/images/${filename}` : null;
+}
+
+/** Returns the program's name as the oven shows it, or '' if not known. */
+export function getProgramLabel(programState: string): string {
+  return PROGRAM_LABELS.get(normaliseProgram(programState)) ?? '';
 }
 
 /**

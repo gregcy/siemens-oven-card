@@ -29,6 +29,7 @@ export interface SiemensOvenCardConfig {
 }
 
 export type OperationState =
+  | 'offline' // the integration can't reach the oven
   | 'inactive'
   | 'ready'
   | 'delayedstart'

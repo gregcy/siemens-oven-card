@@ -5,7 +5,8 @@ export const CARD_VERSION = '0.1.0';
 export const DEFAULT_RESOURCES_PATH = '/hacsfiles/siemens-oven-card';
 
 // Maps sensor...active_program state → icon filename in dist/images/
-// Keys are the full BSH enum values reported by home-connect-hass
+// Keys are the full BSH enum values reported by the cloud integration (home_connect_alt).
+// state.ts looks them up in a form that also matches the local integration's values.
 export const PROGRAM_ICON_MAP: Record<string, string> = {
   'Cooking.Oven.Program.HeatingMode.HotAir': 'hot-air.svg',
   'Cooking.Oven.Program.HeatingMode.TopBottomHeating': 'top-bottom.svg',

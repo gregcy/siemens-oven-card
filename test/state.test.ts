@@ -2,6 +2,8 @@ import { describe, it, expect } from 'vitest';
 import {
   getOperationState,
   getProgramIconPath,
+  getProgramLabel,
+  isPanelActive,
   getProgressPercent,
   showDetailsRow,
   getPreheatBars,
@@ -52,9 +54,54 @@ describe('getOperationState', () => {
     expect(getOperationState(hass, BASE_CONFIG)).toBe('pause');
   });
 
-  it('returns inactive when entity is missing', () => {
-    const hass = makeHass({});
-    expect(getOperationState(hass, BASE_CONFIG)).toBe('inactive');
+  it.each(['run', 'pause', 'finished', 'inactive'])('accepts local state %s', (s) => {
+    expect(getOperationState(makeHass({ 'sensor.oven_operationstate': s }), BASE_CONFIG)).toBe(s);
+  });
+
+  it.each(['unavailable', 'unknown', ''])('treats "%s" as offline', (s) => {
+    expect(getOperationState(makeHass({ 'sensor.oven_operationstate': s }), BASE_CONFIG)).toBe('offline');
+  });
+
+  it('treats a missing entity as offline', () => {
+    expect(getOperationState(makeHass({}), BASE_CONFIG)).toBe('offline');
+  });
+});
+
+describe('isPanelActive', () => {
+  it('is false only when off or offline', () => {
+    expect(isPanelActive('inactive')).toBe(false);
+    expect(isPanelActive('offline')).toBe(false);
+    expect(isPanelActive('run')).toBe(true);
+    expect(isPanelActive('finished')).toBe(true);
+  });
+});
+
+describe('program lookup in both formats', () => {
+  const P = '/hacsfiles/siemens-oven-card';
+
+  it.each([
+    'Cooking.Oven.Program.HeatingMode.GrillLargeArea',
+    'cooking_oven_program_heatingmode_grilllargearea',
+  ])('finds the icon and label for %s', (p) => {
+    expect(getProgramIconPath(p, P)).toBe(`${P}/images/grill-large.svg`);
+    expect(getProgramLabel(p)).toBe('Grill, large area');
+  });
+
+  it('has no icon or label for a program it does not know', () => {
+    expect(getProgramIconPath('Sunday roast', P)).toBeNull();
+    expect(getProgramLabel('Sunday roast')).toBe('');
+  });
+});
+
+describe('local number formats', () => {
+  it('reads decimals and a number setpoint', () => {
+    const hass = makeHass({
+      'sensor.oven_programprogress': '40.0',
+      'sensor.oven_currentcavitytemperature': '90.0',
+      'number.oven_setpoint': '180',
+    });
+    expect(getProgressPercent(hass, BASE_CONFIG)).toBe(40);
+    expect(getPreheatBars(hass, { ...BASE_CONFIG, setpoint_temp_entity: 'number.oven_setpoint' })).toBe(5);
   });
 });
 

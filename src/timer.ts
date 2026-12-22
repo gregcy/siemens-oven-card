@@ -10,6 +10,9 @@ const MAX_AGE_SECONDS = 90;
 // How long a finished timer keeps showing 00:00 while the oven hasn't reported 'finished' yet.
 const TIMER_END_GRACE_SECONDS = 10;
 
+// How long to wait after a resume for the cloud integration to send the new finish time.
+const FINISH_TIME_WAIT_SECONDS = 10;
+
 const NOTHING: TimeSlot = { text: '', kind: 'none', colorClass: 'dim', hourFormat: false };
 
 /**
@@ -83,9 +86,12 @@ function message(text: string, colorClass: TimeSlot['colorClass']): TimeSlot {
   return { text, kind: 'message', colorClass, hourFormat: false };
 }
 
-/** Whole seconds left at the reference moment, negative once the timer has ended. */
+/** Whole seconds left at the reference moment, negative once the timer has ended. Null if not known. */
 function getRemaining(entity: HassEntity, referenceMs: number, countsFromMs: number): number | null {
   if (/^\d{4}-\d{2}-\d{2}T/.test(entity.state)) {
+    // Right after a resume this is still the finish time from before the pause, which is too early.
+    const isOld = Date.parse(entity.last_updated) < countsFromMs;
+    if (isOld && referenceMs - countsFromMs <= FINISH_TIME_WAIT_SECONDS * 1000) return null;
     const seconds = Math.round((Date.parse(entity.state) - referenceMs) / 1000);
     return Number.isFinite(seconds) ? seconds : null;
   }

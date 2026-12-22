@@ -183,6 +183,26 @@ describe('getTimerInfo: resumed with a value sent during the pause', () => {
   });
 });
 
+// Oven test of 2026-12-22: the cloud's finish time was still the one from before the pause for the
+// first 4 s after resuming.
+describe('getTimerInfo: cloud finish time after resuming', () => {
+  const RESUMED: OpState = ['run', '20:03:48'];
+  const OLD: TimeState = ['2026-12-20T20:04:53+00:00', '20:02:24'];
+
+  it.each(['20:03:48', '20:03:58'])('is hidden at %s while it is still the old one', (now) => {
+    expect(info(RESUMED, { remaining: OLD }, now)).toMatchObject(NOTHING);
+  });
+
+  it('is shown as soon as a new one arrives', () => {
+    expect(info(RESUMED, { remaining: ['2026-12-20T20:06:16+00:00', '20:03:52'] }, '20:03:52'))
+      .toMatchObject(shows('02:24', 'remaining', 'green'));
+  });
+
+  it('is shown after 10 s even if no new one arrives', () => {
+    expect(info(RESUMED, { remaining: OLD }, '20:03:59')).toMatchObject(shows('00:54', 'remaining', 'green'));
+  });
+});
+
 describe('getTimerInfo: values left over from an earlier program', () => {
   it('ignores a remaining time older than 90 s', () => {
     expect(info(RUN, { remaining: ['0.333', ago(91), 'h'], elapsed: ['0.5', NOW, 'min'] }, NOW))

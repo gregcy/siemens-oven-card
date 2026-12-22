@@ -1,6 +1,9 @@
 # Siemens Oven Card
 
-A Home Assistant Lovelace card for Siemens ovens connected via the [home-connect-hass](https://github.com/ekutner/home-connect-hass) alternative integration.
+A Home Assistant Lovelace card for Siemens ovens connected through either of these integrations. One is enough:
+
+- **Local:** [Home Connect Direct](https://github.com/Asmir1975/homeconnect_direct) (`homeconnect_ws`)
+- **Cloud:** [Home Connect Alt](https://github.com/ekutner/home-connect-hass) (`home_connect_alt`)
 
 Displays the oven's current heating program, timer, and cooking progress in a panel that matches the oven's physical display aesthetic.
 
@@ -25,24 +28,57 @@ Displays the oven's current heating program, timer, and cooking progress in a pa
 
 ## Configuration
 
+Use the entities of one integration only; don't mix them. The card tells which one it is from the values.
+
+With the local integration (Home Connect Direct):
+
+```yaml
+type: custom:siemens-oven-card
+operation_state_entity: sensor.kitchen_siemens_oven_operation_state
+active_program_entity: sensor.kitchen_siemens_oven_active_program
+remaining_time_entity: sensor.kitchen_siemens_oven_remaining_program_time
+elapsed_time_entity: sensor.kitchen_siemens_oven_elapsed_program_time    # optional
+cavity_temp_entity: sensor.kitchen_siemens_oven_current_temperature
+setpoint_temp_entity: number.kitchen_siemens_oven_setpoint_temperature
+program_progress_entity: sensor.kitchen_siemens_oven_program_progress
+door_entity: binary_sensor.kitchen_siemens_oven_door
+connected_entity: binary_sensor.kitchen_siemens_oven_connection          # optional
+childlock_entity: switch.kitchen_siemens_oven_child_lock                 # optional
+name: Oven            # optional
+resources_path: /hacsfiles/siemens-oven-card  # default — omit for HACS installs
+```
+
+With the cloud integration (Home Connect Alt):
+
 ```yaml
 type: custom:siemens-oven-card
 # Rename the prefix to match your oven's device serial
 operation_state_entity: sensor.siemens_hb676g5s6_68a40e6a233e_bsh_common_status_operationstate
 active_program_entity: sensor.siemens_hb676g5s6_68a40e6a233e_active_program
 remaining_time_entity: sensor.siemens_hb676g5s6_68a40e6a233e_bsh_common_option_remainingprogramtime
-elapsed_time_entity: sensor.siemens_hb676g5s6_68a40e6a233e_bsh_common_option_elapsedprogramtime
 cavity_temp_entity: sensor.siemens_hb676g5s6_68a40e6a233e_cooking_oven_status_currentcavitytemperature
 setpoint_temp_entity: sensor.siemens_hb676g5s6_68a40e6a233e_cooking_oven_option_setpointtemperature
 program_progress_entity: sensor.siemens_hb676g5s6_68a40e6a233e_bsh_common_option_programprogress
 door_entity: binary_sensor.siemens_hb676g5s6_68a40e6a233e_bsh_common_status_doorstate
 name: Oven            # optional
-resources_path: /hacsfiles/siemens-oven-card  # default — omit for HACS installs
 ```
 
 Rename each entity ID to match your oven. Find them in **Developer Tools → States**.
 
+## What is shown
+
+| | Local | Cloud |
+|---|---|---|
+| Running, timer set | time left | time left |
+| Running, no timer | time running | nothing |
+| Paused, timer set | time left, amber, frozen | time left, amber, frozen |
+| Paused, no timer | time running, amber, frozen | "paused", amber |
+| Finished | "finished" | "finished" |
+| The integration can't reach the oven | "offline" | "offline" |
+
+The cloud integration reports the running time in whole minutes only, so the card doesn't show it.
+
 ## Notes
 
-- The progress bar is shown only when a duration timer is active (progress reports 0–99%). When no timer is set the bar is hidden.
+- The progress percentage is shown only when a timer is set.
 - The 7-segment font (© Jan Bobrowski, OFL) is bundled in the release.

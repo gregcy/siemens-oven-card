@@ -6,14 +6,14 @@ const ENTITY_FIELDS: Array<{ key: keyof SiemensOvenCardConfig; label: string }> 
   { key: 'operation_state_entity', label: 'Operation State Entity' },
   { key: 'active_program_entity', label: 'Active Program Entity' },
   { key: 'remaining_time_entity', label: 'Remaining Time Entity' },
-  { key: 'elapsed_time_entity', label: 'Elapsed Time Entity (unused — kept for compatibility)' },
+  { key: 'elapsed_time_entity', label: 'Elapsed Time Entity (optional, local integration only)' },
   { key: 'cavity_temp_entity', label: 'Cavity Temperature Entity' },
-  { key: 'setpoint_temp_entity', label: 'Setpoint Temperature Entity' },
+  { key: 'setpoint_temp_entity', label: 'Setpoint Temperature Entity (sensor or number)' },
   { key: 'program_progress_entity', label: 'Program Progress Entity' },
   { key: 'door_entity', label: 'Door Entity (binary_sensor)' },
   { key: 'remote_control_entity', label: 'Remote Control Entity (optional, binary_sensor)' },
   { key: 'connected_entity', label: 'Connected Entity (optional, binary_sensor)' },
-  { key: 'childlock_entity', label: 'Child Lock Entity (optional, binary_sensor)' },
+  { key: 'childlock_entity', label: 'Child Lock Entity (optional, binary_sensor or switch)' },
 ];
 
 @customElement('siemens-oven-card-editor')

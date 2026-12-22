@@ -68,17 +68,18 @@ export class SiemensOvenCard extends LitElement {
 
   /** Default config shown in the visual editor picker. */
   static getStubConfig(): SiemensOvenCardConfig {
-    // Placeholder entity IDs — user must rename to match their device serial
-    const prefix = 'siemens_hb676g5s6_68a40e6a233e';
+    // Example names in the local integration's format — change them to match your oven
     return {
-      operation_state_entity: `sensor.${prefix}_bsh_common_status_operationstate`,
-      active_program_entity: `sensor.${prefix}_active_program`,
-      remaining_time_entity: `sensor.${prefix}_bsh_common_option_remainingprogramtime`,
-      elapsed_time_entity: `sensor.${prefix}_bsh_common_option_elapsedprogramtime`,
-      cavity_temp_entity: `sensor.${prefix}_cooking_oven_status_currentcavitytemperature`,
-      setpoint_temp_entity: `sensor.${prefix}_cooking_oven_option_setpointtemperature`,
-      program_progress_entity: `sensor.${prefix}_bsh_common_option_programprogress`,
-      door_entity: `binary_sensor.${prefix}_bsh_common_status_doorstate`,
+      operation_state_entity: 'sensor.kitchen_siemens_oven_operation_state',
+      active_program_entity: 'sensor.kitchen_siemens_oven_active_program',
+      remaining_time_entity: 'sensor.kitchen_siemens_oven_remaining_program_time',
+      elapsed_time_entity: 'sensor.kitchen_siemens_oven_elapsed_program_time',
+      cavity_temp_entity: 'sensor.kitchen_siemens_oven_current_temperature',
+      setpoint_temp_entity: 'number.kitchen_siemens_oven_setpoint_temperature',
+      program_progress_entity: 'sensor.kitchen_siemens_oven_program_progress',
+      door_entity: 'binary_sensor.kitchen_siemens_oven_door',
+      connected_entity: 'binary_sensor.kitchen_siemens_oven_connection',
+      childlock_entity: 'switch.kitchen_siemens_oven_child_lock',
     };
   }
 

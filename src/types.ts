@@ -15,15 +15,15 @@ export interface SiemensOvenCardConfig {
   operation_state_entity: string;
   active_program_entity: string;
   remaining_time_entity: string;
-  elapsed_time_entity?: string; // no longer used — elapsed derived from operation_state last_changed
+  elapsed_time_entity?: string; // optional, local integration only
   cavity_temp_entity: string;
-  setpoint_temp_entity: string;
+  setpoint_temp_entity: string; // sensor or number
   program_progress_entity: string;
   door_entity: string; // binary_sensor — off=closed, on=open
   // Optional
   remote_control_entity?: string; // binary_sensor — on=remote start allowed
   connected_entity?: string;      // binary_sensor — on=connected
-  childlock_entity?: string;      // binary_sensor — on=child lock active
+  childlock_entity?: string;      // binary_sensor or switch — on=child lock active
   name?: string;
   resources_path?: string; // default: '/hacsfiles/siemens-oven-card' — override for manual installs
 }

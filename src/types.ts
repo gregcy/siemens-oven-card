@@ -47,3 +47,12 @@ export interface TimerInfo {
   /** True when display is in hh:mm format (≥ 1 hour) — renderer adds styled 'h'/'min' units. */
   hourFormat?: boolean;
 }
+
+/** What the card shows where the oven's display has its time. */
+export interface TimeSlot {
+  text: string; // '' = show nothing
+  kind: 'remaining' | 'elapsed' | 'message' | 'none';
+  colorClass: 'green' | 'amber' | 'dim'; // 'green' renders white
+  /** True when text is in hh:mm format (≥ 1 hour) — renderer adds styled 'h'/'min' units. */
+  hourFormat: boolean;
+}

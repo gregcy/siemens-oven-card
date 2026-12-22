@@ -1,15 +1,17 @@
 import { LitElement, html, css, nothing } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
-import { CARD_VERSION, DEFAULT_RESOURCES_PATH, PROGRAM_LABEL_MAP } from './const';
-import { formatTime, isHourFormat, getRemainingSeconds, parseElapsedToSeconds, getSecondsSince } from './timer';
+import { CARD_VERSION, DEFAULT_RESOURCES_PATH } from './const';
+import { getTimerInfo } from './timer';
 import {
   getOperationState,
   getProgramIconPath,
+  getProgramLabel,
+  isPanelActive,
   getProgressPercent,
   getPreheatBars,
   showDetailsRow,
 } from './state';
-import type { HomeAssistant, OperationState, SiemensOvenCardConfig, TimerInfo } from './types';
+import type { HomeAssistant, OperationState, SiemensOvenCardConfig } from './types';
 import './editor';
 
 // Register card with HA's card picker
@@ -32,24 +34,6 @@ export class SiemensOvenCard extends LitElement {
   @property({ attribute: false }) hass!: HomeAssistant;
   @state() private _config!: SiemensOvenCardConfig;
   @state() private _tick = 0;
-
-  // Last timer display computed while running — frozen and returned while paused
-  private _lastTimerDisplay = '';
-  // Whether the last display was in hh:mm (hour) format — preserved across pause
-  private _lastHourFormat = false;
-  // Previous operation state — used to detect pause→run transition
-  private _prevOpState: OperationState | null = null;
-  // Last valid remaining seconds (timer mode) — used to estimate on resume
-  private _lastRemainingSeconds: number | null = null;
-  // Elapsed entity last_updated at last capture
-  private _lastElapsedUpdated: string | null = null;
-  // Elapsed base seconds from entity at last capture
-  private _lastElapsedSeconds: number | null = null;
-  // Timestamp when we resumed from pause, and the base seconds at that moment
-  private _resumeTime: number | null = null;
-  private _resumeBaseSeconds: number | null = null;
-  // Full computed elapsed (entity base + sub-minute interpolation) at last normal tick
-  private _lastTotalElapsedSeconds: number | null = null;
 
   private _tickInterval?: ReturnType<typeof setInterval>;
 
@@ -112,13 +96,13 @@ export class SiemensOvenCard extends LitElement {
       `;
     }
 
-    if (opState === 'inactive' || opState === 'finished' || opState === 'aborting') {
+    if (!isPanelActive(opState) || opState === 'finished' || opState === 'aborting') {
       return html`<div class="zone-icon"></div>`;
     }
 
     const programState = this.hass.states[this._config.active_program_entity]?.state ?? '';
     const iconPath = getProgramIconPath(programState, this._resourcesPath);
-    const programLabel = PROGRAM_LABEL_MAP[programState] ?? '';
+    const programLabel = getProgramLabel(programState);
 
     if (!iconPath) {
       return html`<div class="zone-icon"></div>`;
@@ -136,103 +120,6 @@ export class SiemensOvenCard extends LitElement {
         <span class="program-label">${programLabel}</span>
       </div>
     `;
-  }
-
-  private _getTimerInfo(opState: OperationState): TimerInfo {
-    if (
-      opState === 'inactive' ||
-      opState === 'finished' ||
-      opState === 'aborting' ||
-      opState === 'error' ||
-      opState === 'actionrequired'
-    ) {
-      return { display: '', label: '', colorClass: 'dim' };
-    }
-
-    // While paused, freeze the last known display
-    if (opState === 'pause') {
-      this._prevOpState = 'pause';
-      return { display: this._lastTimerDisplay, label: 'paused', colorClass: 'amber', hourFormat: this._lastHourFormat };
-    }
-
-    // Detect resume from pause — record timestamp and bases for both modes
-    const resumingFromPause = this._prevOpState === 'pause';
-    this._prevOpState = opState;
-    if (resumingFromPause) {
-      this._resumeTime = Date.now();
-      this._resumeBaseSeconds = this._lastTotalElapsedSeconds; // for elapsed mode — includes sub-minute seconds
-      // _lastRemainingSeconds already holds the pre-pause remaining value for remaining mode
-    }
-
-    const secondsSinceResume = this._resumeTime !== null
-      ? Math.floor((Date.now() - this._resumeTime) / 1000)
-      : 0;
-
-    // ── Remaining timer (timer set, progress 0-99) ──────────────────────────
-    const remaining = getRemainingSeconds(
-      this.hass.states[this._config.remaining_time_entity]?.state ?? ''
-    );
-    if (remaining !== null) {
-      // Entity gave a fresh valid value — clear resume state
-      this._lastRemainingSeconds = remaining;
-      this._resumeTime = null;
-      this._lastTimerDisplay = formatTime(remaining);
-      this._lastHourFormat = isHourFormat(remaining);
-      return { display: this._lastTimerDisplay, label: 'remaining', colorClass: 'green', hourFormat: this._lastHourFormat };
-    }
-    // Entity not yet updated after resume — estimate by counting down from pre-pause value
-    if (this._resumeTime !== null && this._lastRemainingSeconds !== null) {
-      const estimated = this._lastRemainingSeconds - secondsSinceResume;
-      if (estimated > 0) {
-        this._lastTimerDisplay = formatTime(estimated);
-        this._lastHourFormat = isHourFormat(estimated);
-        return { display: this._lastTimerDisplay, label: 'remaining', colorClass: 'green', hourFormat: this._lastHourFormat };
-      }
-      // Estimated time expired — fall through to elapsed
-      this._lastRemainingSeconds = null;
-      this._resumeTime = null;
-    }
-
-    // ── Elapsed timer (no timer set, progress === 100) ──────────────────────
-    const elapsedEntity = this._config.elapsed_time_entity
-      ? this.hass.states[this._config.elapsed_time_entity]
-      : undefined;
-    const entityUpdated = elapsedEntity?.last_updated ?? '';
-
-    let totalElapsed: number | null = null;
-
-    if (this._resumeTime !== null && this._resumeBaseSeconds !== null) {
-      // Post-resume: count up from the pre-pause elapsed value using our own clock
-      totalElapsed = this._resumeBaseSeconds + secondsSinceResume;
-      // Switch to entity-based once entity gives a fresh update
-      if (entityUpdated && entityUpdated !== this._lastElapsedUpdated) {
-        const fresh = parseElapsedToSeconds(elapsedEntity?.state ?? '');
-        if (fresh !== null) {
-          this._lastElapsedSeconds = fresh;
-          this._lastElapsedUpdated = entityUpdated;
-          this._resumeTime = null;
-          this._resumeBaseSeconds = null;
-        }
-      }
-    } else {
-      // Normal: sync entity base when it updates, interpolate seconds in between
-      if (entityUpdated !== this._lastElapsedUpdated) {
-        const base = parseElapsedToSeconds(elapsedEntity?.state ?? '');
-        if (base !== null) {
-          this._lastElapsedSeconds = base;
-          this._lastElapsedUpdated = entityUpdated;
-        }
-      }
-      const secondsSinceUpdate = Math.min(getSecondsSince(entityUpdated) ?? 0, 60);
-      totalElapsed = this._lastElapsedSeconds !== null
-        ? this._lastElapsedSeconds + secondsSinceUpdate
-        : null;
-    }
-
-    this._lastTotalElapsedSeconds = totalElapsed;
-    this._lastTimerDisplay = totalElapsed !== null ? formatTime(totalElapsed) : '';
-    this._lastHourFormat = totalElapsed !== null ? isHourFormat(totalElapsed) : false;
-    return { display: this._lastTimerDisplay, label: 'elapsed', colorClass: 'green', hourFormat: this._lastHourFormat };
   }
 
   private _getStatusIconPath(): string | null {
@@ -262,9 +149,9 @@ export class SiemensOvenCard extends LitElement {
 
   private _renderTopBar(opState: OperationState) {
     void this._tick; // Reference _tick so LitElement re-renders on interval
-    const timer = this._getTimerInfo(opState);
+    const timer = getTimerInfo(this.hass, this._config, Date.now());
     const statusIcon = this._getStatusIconPath();
-    const active = opState !== 'inactive';
+    const active = isPanelActive(opState);
     const childLock = this._isChildLockOn();
 
     return html`
@@ -275,14 +162,14 @@ export class SiemensOvenCard extends LitElement {
           ${childLock
             ? html`<img class="status-icon" src="${this._resourcesPath}/images/childlock-icon.svg" alt="child lock" />`
             : nothing}
-          ${timer.label === 'remaining'
+          ${timer.kind === 'remaining' && timer.colorClass === 'green'
             ? html`<img class="status-icon" src="${this._resourcesPath}/images/cooking-time-icon.svg" alt="cooking time" />`
             : nothing}
-          ${timer.display
+          ${timer.text
             ? html`<span class="top-timer ${timer.colorClass}">${
                 timer.hourFormat
-                  ? html`${timer.display.slice(0, 2)}<span class="timer-unit">h</span>${timer.display.slice(2)}<span class="timer-unit">min</span>`
-                  : timer.display
+                  ? html`${timer.text.slice(0, 2)}<span class="timer-unit">h</span>${timer.text.slice(2)}<span class="timer-unit">min</span>`
+                  : timer.text
               }</span>`
             : nothing}
           ${statusIcon
@@ -393,7 +280,7 @@ export class SiemensOvenCard extends LitElement {
               ${this._renderZone2(opState)}
               ${this._renderSetpoint(opState)}
             </div>
-            <div class="bottom-bar ${opState !== 'inactive' ? 'bar-active' : ''}">
+            <div class="bottom-bar ${isPanelActive(opState) ? 'bar-active' : ''}">
             </div>
           </div>
         </div>

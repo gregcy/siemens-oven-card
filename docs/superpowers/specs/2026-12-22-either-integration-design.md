@@ -97,6 +97,7 @@ Check against test 2, paused at 10:30:14 UTC: the cloud finish time 10:35:34 giv
 - **Operation state:** `unavailable`, `unknown` or a missing entity becomes a new `offline` state. A missing entity
   used to count as `inactive`, so its existing test changes.
 - **Progress:** unchanged (100 is hidden); decimals such as `40.0` already work.
+- **Current temperature:** shown as a whole number (the local integration sends `142.0`).
 - **Setpoint:** a `sensor` or a `number` entity. No code change expected, but it gets a test.
 - **Config:** the same `*_entity` keys. `elapsed_time_entity` stays optional; its "unused" notes in the editor and
   types become "local integration only".

@@ -106,3 +106,8 @@ export function getPreheatBars(
   return Math.min(10, Math.round((actual / setpoint) * 10));
 }
 
+/** Returns the oven's current temperature as a whole number, or null if it isn't known. */
+export function getCavityTemp(hass: HomeAssistant, config: SiemensOvenCardConfig): number | null {
+  const value = parseFloat(hass.states[config.cavity_temp_entity]?.state ?? '');
+  return isNaN(value) ? null : Math.round(value);
+}

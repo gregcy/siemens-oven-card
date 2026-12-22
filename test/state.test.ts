@@ -7,6 +7,7 @@ import {
   getProgressPercent,
   showDetailsRow,
   getPreheatBars,
+  getCavityTemp,
 } from '../src/state';
 import type { HomeAssistant, SiemensOvenCardConfig } from '../src/types';
 
@@ -264,3 +265,18 @@ describe('getPreheatBars', () => {
   });
 });
 
+describe('getCavityTemp', () => {
+  const cavity = (state: string) => getCavityTemp(makeHass({ 'sensor.oven_currentcavitytemperature': state }), BASE_CONFIG);
+
+  it.each([['142.0', 142], ['142', 142], ['98.6', 99], ['0', 0]])('shows %s as a whole number', (state, expected) => {
+    expect(cavity(state)).toBe(expected);
+  });
+
+  it.each(['unavailable', 'unknown', ''])('is null for "%s"', (state) => {
+    expect(cavity(state)).toBeNull();
+  });
+
+  it('is null when the entity is missing', () => {
+    expect(getCavityTemp(makeHass({}), BASE_CONFIG)).toBeNull();
+  });
+});

@@ -9,6 +9,7 @@ import {
   isPanelActive,
   getProgressPercent,
   getPreheatBars,
+  getCavityTemp,
   showDetailsRow,
 } from './state';
 import type { HomeAssistant, OperationState, SiemensOvenCardConfig } from './types';
@@ -221,21 +222,17 @@ export class SiemensOvenCard extends LitElement {
   private _renderDetails(opState: OperationState) {
     if (!showDetailsRow(opState)) return nothing;
 
-    const cavityState = this.hass.states[this._config.cavity_temp_entity]?.state;
+    const cavity = getCavityTemp(this.hass, this._config);
     const progress = getProgressPercent(this.hass, this._config);
     // door_entity is a binary_sensor: off=closed, on=open
     const doorState = this.hass.states[this._config.door_entity]?.state;
 
-    const cavity =
-      cavityState && cavityState !== 'unavailable' && cavityState !== 'unknown'
-        ? cavityState
-        : null;
     const doorLabel =
       doorState === 'on' ? 'open' : doorState === 'off' ? 'closed' : null;
 
     return html`
       <div class="details-row">
-        ${cavity ? html`<span class="detail-item">${cavity}°C actual</span>` : nothing}
+        ${cavity !== null ? html`<span class="detail-item">${cavity}°C actual</span>` : nothing}
         ${progress !== null ? html`<span class="detail-item">${progress}%</span>` : nothing}
         ${doorLabel ? html`<span class="detail-item">door ${doorLabel}</span>` : nothing}
       </div>

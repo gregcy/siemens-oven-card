@@ -1,4 +1,4 @@
-export const CARD_VERSION = '0.2.0';
+export const CARD_VERSION = '0.2.1';
 
 // Default base URL for all card assets (HACS install path).
 // Override with config.resources_path for manual installs (/local/siemens-oven-card).

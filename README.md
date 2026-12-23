@@ -83,5 +83,6 @@ The cloud integration reports the running time in whole minutes only, so the car
 
 ## Notes
 
+- On cards narrower than 480 px, such as on a phone, the oven image is hidden to make room for the rest.
 - The progress percentage is shown only when a timer is set.
 - The 7-segment font (© Jan Bobrowski, OFL) is bundled in the release.

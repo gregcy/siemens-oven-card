@@ -303,6 +303,7 @@ export class SiemensOvenCard extends LitElement {
     .card-main {
       position: relative;
       height: 180px;
+      container-type: inline-size;
     }
 
     .zone-image {
@@ -325,6 +326,17 @@ export class SiemensOvenCard extends LitElement {
       width: 67%;
       display: flex;
       flex-direction: column;
+    }
+
+    /* Too narrow for the image and the panel side by side */
+    @container (max-width: 479px) {
+      .zone-image {
+        display: none;
+      }
+
+      .right-panel {
+        width: 100%;
+      }
     }
 
     /* ── Top bar ── */

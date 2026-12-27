@@ -1,4 +1,4 @@
-import { PROGRAM_ICON_MAP, PROGRAM_LABEL_MAP } from './const';
+import { PROGRAM_ICON_MAP, PROGRAM_LABEL_MAP, SELF_CLEANING_PROGRAM } from './const';
 import type { HomeAssistant, OperationState, SiemensOvenCardConfig } from './types';
 
 const ACTIVE_STATES: OperationState[] = ['run', 'pause'];
@@ -110,4 +110,43 @@ export function getPreheatBars(
 export function getCavityTemp(hass: HomeAssistant, config: SiemensOvenCardConfig): number | null {
   const value = parseFloat(hass.states[config.cavity_temp_entity]?.state ?? '');
   return isNaN(value) ? null : Math.round(value);
+}
+
+/** Returns true while the self-cleaning program is running or paused. */
+export function isSelfCleaning(
+  hass: HomeAssistant,
+  config: SiemensOvenCardConfig,
+  opState: OperationState
+): boolean {
+  const program = hass.states[config.active_program_entity]?.state ?? '';
+  return (
+    ACTIVE_STATES.includes(opState) &&
+    normaliseProgram(program) === normaliseProgram(SELF_CLEANING_PROGRAM)
+  );
+}
+
+/**
+ * Returns the self-cleaning program's name as the oven shows it, e.g. "Self-cleaning level 3".
+ * The level is "level03" (local) or "Cooking.Oven.EnumType.PyrolysisLevel.Level03" (cloud);
+ * it is left out if not known.
+ */
+export function getSelfCleaningLabel(hass: HomeAssistant, config: SiemensOvenCardConfig): string {
+  const state = config.cleaning_level_entity
+    ? hass.states[config.cleaning_level_entity]?.state ?? ''
+    : '';
+  const level = /level0*([1-9]\d*)$/i.exec(state)?.[1];
+  return level ? `Self-cleaning level ${level}` : 'Self-cleaning';
+}
+
+/** Returns how much of the self-cleaning progress line to fill, 0–100. The program always has a duration. */
+export function getSelfCleaningProgress(hass: HomeAssistant, config: SiemensOvenCardConfig): number {
+  const value = parseFloat(hass.states[config.program_progress_entity]?.state ?? '');
+  return isNaN(value) ? 0 : Math.min(100, Math.max(0, value));
+}
+
+/** Returns true when the oven has locked its door. It stays locked after cleaning until it cools down. */
+export function isDoorLocked(hass: HomeAssistant, config: SiemensOvenCardConfig): boolean {
+  if (!config.door_state_entity) return false;
+  const state = hass.states[config.door_state_entity]?.state ?? '';
+  return state.split('.').pop()!.toLowerCase() === 'locked';
 }

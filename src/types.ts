@@ -21,6 +21,8 @@ export interface SiemensOvenCardConfig {
   program_progress_entity: string;
   door_entity: string; // binary_sensor — off=closed, on=open
   // Optional
+  door_state_entity?: string;     // sensor — open/closed/locked, local integration only
+  cleaning_level_entity?: string; // sensor or select — self-cleaning level, e.g. level03
   remote_control_entity?: string; // binary_sensor — on=remote start allowed
   connected_entity?: string;      // binary_sensor — on=connected
   childlock_entity?: string;      // binary_sensor or switch — on=child lock active

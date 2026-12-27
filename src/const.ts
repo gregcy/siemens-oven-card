@@ -1,4 +1,4 @@
-export const CARD_VERSION = '0.2.1';
+export const CARD_VERSION = '0.3.0';
 
 // Default base URL for all card assets (HACS install path).
 // Override with config.resources_path for manual installs (/local/siemens-oven-card).
@@ -24,6 +24,9 @@ export const PROGRAM_ICON_MAP: Record<string, string> = {
   'Cooking.Oven.Program.HeatingMode.GrillLargeArea': 'grill-large.svg',
   'Cooking.Oven.Program.HeatingMode.GrillSmallArea': 'grill-small.svg',
 };
+
+// The cleaning program has no icon: the oven shows only its name and level.
+export const SELF_CLEANING_PROGRAM = 'Cooking.Oven.Program.Cleaning.Pyrolysis';
 
 // Human-readable label shown beside each program icon — matches oven display text
 export const PROGRAM_LABEL_MAP: Record<string, string> = {

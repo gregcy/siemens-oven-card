@@ -11,7 +11,9 @@ const ENTITY_FIELDS: Array<{ key: keyof SiemensOvenCardConfig; label: string }> 
   { key: 'setpoint_temp_entity', label: 'Setpoint Temperature Entity (sensor or number)' },
   { key: 'program_progress_entity', label: 'Program Progress Entity' },
   { key: 'door_entity', label: 'Door Entity (binary_sensor)' },
-  { key: 'remote_control_entity', label: 'Remote Control Entity (optional, binary_sensor)' },
+  { key: 'door_state_entity', label: 'Door State Entity (optional, sensor with "locked", local integration only)' },
+  { key: 'cleaning_level_entity', label: 'Self-cleaning Level Entity (optional, sensor or select)' },
+  { key: 'remote_control_entity', label: 'Remote Start Allowed Entity (optional, binary_sensor)' },
   { key: 'connected_entity', label: 'Connected Entity (optional, binary_sensor)' },
   { key: 'childlock_entity', label: 'Child Lock Entity (optional, binary_sensor or switch)' },
 ];

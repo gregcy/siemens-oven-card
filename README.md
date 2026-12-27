@@ -44,6 +44,9 @@ program_progress_entity: sensor.kitchen_siemens_oven_program_progress
 door_entity: binary_sensor.kitchen_siemens_oven_door
 connected_entity: binary_sensor.kitchen_siemens_oven_connection          # optional
 childlock_entity: switch.kitchen_siemens_oven_child_lock                 # optional
+door_state_entity: sensor.kitchen_siemens_oven_door_state                # optional, shows the door lock
+cleaning_level_entity: select.kitchen_siemens_oven_pyrolysis_level       # optional
+remote_control_entity: binary_sensor.siemens_oven_remote_start_allowed   # optional, see below
 name: Oven            # optional
 resources_path: /hacsfiles/siemens-oven-card  # default — omit for HACS installs
 ```
@@ -62,9 +65,13 @@ program_progress_entity: sensor.siemens_hb676g5s6_68a40e6a233e_bsh_common_option
 door_entity: binary_sensor.siemens_hb676g5s6_68a40e6a233e_bsh_common_status_doorstate
 connected_entity: binary_sensor.siemens_hb676g5s6_68a40e6a233e_connected                                              # optional
 childlock_entity: binary_sensor.siemens_hb676g5s6_68a40e6a233e_bsh_common_setting_childlock                           # optional
-remote_control_entity: binary_sensor.siemens_hb676g5s6_68a40e6a233e_bsh_common_status_remotecontrolstartallowed       # optional, cloud only
+remote_control_entity: binary_sensor.siemens_hb676g5s6_68a40e6a233e_bsh_common_status_remotecontrolstartallowed       # optional
+cleaning_level_entity: sensor.siemens_hb676g5s6_68a40e6a233e_cooking_oven_option_pyrolysislevel                      # optional, appears when cleaning starts
 name: Oven            # optional
 ```
+
+The local integration's remote start entity ("Remote start allowed") is disabled by default. Enable it on the
+oven's device page to use it.
 
 Rename each entity ID to match your oven. Find them in **Developer Tools → States**.
 
@@ -81,8 +88,13 @@ Rename each entity ID to match your oven. Find them in **Developer Tools → Sta
 
 The cloud integration reports the running time in whole minutes only, so the card doesn't show it.
 
+During self-cleaning the card looks like the oven's display: the name and level, and a yellow progress line.
+
 ## Notes
 
+- The padlock means the oven has locked its door, as it does for self-cleaning until it has cooled down. Only the
+  local integration reports this. The key is the child lock.
+- When remote start is allowed, its icon replaces the Wi-Fi icon.
 - On cards narrower than 480 px, such as on a phone, the oven image is hidden to make room for the rest.
 - The progress percentage is shown only when a timer is set.
 - The 7-segment font (© Jan Bobrowski, OFL) is bundled in the release.

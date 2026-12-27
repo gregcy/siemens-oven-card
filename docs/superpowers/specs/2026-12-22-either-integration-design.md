@@ -59,7 +59,8 @@ It has failed if a time jumps, or if a value left over from an earlier program i
 When offline, the blue lines are off and no program, temperature or details are shown.
 
 Program, temperatures, preheat bar, door and progress work with both. The remote start icon needs the optional
-`remote_control_entity`. The local integration has no such sensor, so the card shows the connection icon there.
+`remote_control_entity`. The local integration's sensor for it (`…_remote_start_allowed`) is disabled by default;
+without it the card shows the connection icon. (Corrected 2026-12-27.)
 
 ## Time rules
 

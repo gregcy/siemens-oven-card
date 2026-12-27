@@ -10,6 +10,10 @@ import {
   getProgressPercent,
   getPreheatBars,
   getCavityTemp,
+  isSelfCleaning,
+  getSelfCleaningLabel,
+  getSelfCleaningProgress,
+  isDoorLocked,
   showDetailsRow,
 } from './state';
 import type { HomeAssistant, OperationState, SiemensOvenCardConfig } from './types';
@@ -81,6 +85,8 @@ export class SiemensOvenCard extends LitElement {
       door_entity: 'binary_sensor.kitchen_siemens_oven_door',
       connected_entity: 'binary_sensor.kitchen_siemens_oven_connection',
       childlock_entity: 'switch.kitchen_siemens_oven_child_lock',
+      door_state_entity: 'sensor.kitchen_siemens_oven_door_state',
+      cleaning_level_entity: 'select.kitchen_siemens_oven_pyrolysis_level',
     };
   }
 
@@ -149,11 +155,11 @@ export class SiemensOvenCard extends LitElement {
     return this.hass.states[this._config.childlock_entity]?.state === 'on';
   }
 
-  private _renderTopBar(opState: OperationState) {
+  private _renderTopBar(opState: OperationState, cleaning: boolean) {
     void this._tick; // Reference _tick so LitElement re-renders on interval
     const timer = getTimerInfo(this.hass, this._config, Date.now());
     const statusIcon = this._getStatusIconPath();
-    const active = isPanelActive(opState);
+    const active = isPanelActive(opState) && !cleaning;
     const childLock = this._isChildLockOn();
 
     return html`
@@ -163,6 +169,9 @@ export class SiemensOvenCard extends LitElement {
         <div class="top-bar-right">
           ${childLock
             ? html`<img class="status-icon" src="${this._resourcesPath}/images/childlock-icon.svg" alt="child lock" />`
+            : nothing}
+          ${isDoorLocked(this.hass, this._config)
+            ? html`<img class="status-icon" src="${this._resourcesPath}/images/door-lock-icon.svg" alt="door locked" />`
             : nothing}
           ${timer.kind === 'remaining' && timer.colorClass === 'green'
             ? html`<img class="status-icon" src="${this._resourcesPath}/images/cooking-time-icon.svg" alt="cooking time" />`
@@ -219,6 +228,20 @@ export class SiemensOvenCard extends LitElement {
     `;
   }
 
+  /** Self-cleaning, as on the oven: only the name, with a yellow progress line below. */
+  private _renderSelfCleaning() {
+    const progress = getSelfCleaningProgress(this.hass, this._config);
+
+    return html`
+      <div class="main-row cleaning-row">
+        <span class="program-label">${getSelfCleaningLabel(this.hass, this._config)}</span>
+      </div>
+      <div class="bottom-bar cleaning-bar">
+        <div class="cleaning-progress" style="width: ${progress}%"></div>
+      </div>
+    `;
+  }
+
   private _renderDetails(opState: OperationState) {
     if (!showDetailsRow(opState)) return nothing;
 
@@ -228,7 +251,7 @@ export class SiemensOvenCard extends LitElement {
     const doorState = this.hass.states[this._config.door_entity]?.state;
 
     const doorLabel =
-      doorState === 'on' ? 'open' : doorState === 'off' ? 'closed' : null;
+      isDoorLocked(this.hass, this._config) ? 'locked' : doorState === 'on' ? 'open' : doorState === 'off' ? 'closed' : null;
 
     return html`
       <div class="details-row">
@@ -262,6 +285,7 @@ export class SiemensOvenCard extends LitElement {
     }
 
     const opState = getOperationState(this.hass, this._config);
+    const cleaning = isSelfCleaning(this.hass, this._config, opState);
 
     return html`
       <ha-card>
@@ -273,13 +297,16 @@ export class SiemensOvenCard extends LitElement {
             />
           </div>
           <div class="right-panel">
-            ${this._renderTopBar(opState)}
-            <div class="main-row">
-              ${this._renderZone2(opState)}
-              ${this._renderSetpoint(opState)}
-            </div>
-            <div class="bottom-bar ${isPanelActive(opState) ? 'bar-active' : ''}">
-            </div>
+            ${this._renderTopBar(opState, cleaning)}
+            ${cleaning
+              ? this._renderSelfCleaning()
+              : html`
+                  <div class="main-row">
+                    ${this._renderZone2(opState)}
+                    ${this._renderSetpoint(opState)}
+                  </div>
+                  <div class="bottom-bar ${isPanelActive(opState) ? 'bar-active' : ''}"></div>
+                `}
           </div>
         </div>
         ${this._renderDetails(opState)}
@@ -493,6 +520,26 @@ export class SiemensOvenCard extends LitElement {
 
     .bottom-bar.bar-active {
       border-bottom: 2px solid #009fe3;
+    }
+
+    /* ── Self-cleaning ── */
+
+    .cleaning-row {
+      justify-content: center;
+      padding: 0 14px;
+      text-align: center;
+    }
+
+    .bottom-bar.cleaning-bar {
+      border-bottom: 2px solid #f5e14b;
+    }
+
+    .cleaning-progress {
+      position: absolute;
+      left: 0;
+      bottom: 0;
+      height: 6px;
+      background: #f5e14b;
     }
 
     /* ── Details row ── */

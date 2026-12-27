@@ -8,6 +8,10 @@ import {
   showDetailsRow,
   getPreheatBars,
   getCavityTemp,
+  isSelfCleaning,
+  getSelfCleaningLabel,
+  getSelfCleaningProgress,
+  isDoorLocked,
 } from '../src/state';
 import type { HomeAssistant, SiemensOvenCardConfig } from '../src/types';
 
@@ -278,5 +282,75 @@ describe('getCavityTemp', () => {
 
   it('is null when the entity is missing', () => {
     expect(getCavityTemp(makeHass({}), BASE_CONFIG)).toBeNull();
+  });
+});
+
+// Values from the cleaning run of 2026-12-27
+describe('self-cleaning', () => {
+  const LOCAL = 'cooking_oven_program_cleaning_pyrolysis';
+  const CLOUD = 'Cooking.Oven.Program.Cleaning.Pyrolysis';
+  const config = { ...BASE_CONFIG, cleaning_level_entity: 'select.oven_pyrolysis_level' };
+
+  it.each([LOCAL, CLOUD])('recognises %s while running or paused', (program) => {
+    const hass = makeHass({ 'sensor.oven_active_program': program });
+    expect(isSelfCleaning(hass, BASE_CONFIG, 'run')).toBe(true);
+    expect(isSelfCleaning(hass, BASE_CONFIG, 'pause')).toBe(true);
+  });
+
+  it.each(['finished', 'inactive', 'ready', 'offline'] as const)('is false in state %s', (opState) => {
+    expect(isSelfCleaning(makeHass({ 'sensor.oven_active_program': LOCAL }), BASE_CONFIG, opState)).toBe(false);
+  });
+
+  it('is false for a heating program or no program', () => {
+    const heating = makeHass({ 'sensor.oven_active_program': 'cooking_oven_program_heatingmode_hotair' });
+    expect(isSelfCleaning(heating, BASE_CONFIG, 'run')).toBe(false);
+    expect(isSelfCleaning(makeHass({}), BASE_CONFIG, 'run')).toBe(false);
+  });
+
+  it.each([
+    ['level03', 'Self-cleaning level 3'],
+    ['level01', 'Self-cleaning level 1'],
+    ['Cooking.Oven.EnumType.PyrolysisLevel.Level03', 'Self-cleaning level 3'],
+    ['unknown', 'Self-cleaning'],
+    ['unavailable', 'Self-cleaning'],
+  ])('labels level %s as %s', (level, label) => {
+    expect(getSelfCleaningLabel(makeHass({ 'select.oven_pyrolysis_level': level }), config)).toBe(label);
+  });
+
+  it('leaves the level out when it is not configured or missing', () => {
+    expect(getSelfCleaningLabel(makeHass({}), BASE_CONFIG)).toBe('Self-cleaning');
+    expect(getSelfCleaningLabel(makeHass({}), config)).toBe('Self-cleaning');
+  });
+
+  it.each([
+    ['0.0', 0],
+    ['41.0', 41],
+    ['41', 41],
+    ['100.0', 100],
+    ['120', 100],
+    ['unknown', 0],
+    ['unavailable', 0],
+  ])('fills the progress line for %s to %d%%', (state, percent) => {
+    expect(getSelfCleaningProgress(makeHass({ 'sensor.oven_programprogress': state }), BASE_CONFIG)).toBe(percent);
+  });
+});
+
+describe('isDoorLocked', () => {
+  const config = { ...BASE_CONFIG, door_state_entity: 'sensor.oven_door_state' };
+
+  it.each([
+    ['locked', true],
+    ['BSH.Common.EnumType.DoorState.Locked', true],
+    ['closed', false],
+    ['open', false],
+    ['unavailable', false],
+    ['unknown', false],
+  ])('%s → %s', (state, locked) => {
+    expect(isDoorLocked(makeHass({ 'sensor.oven_door_state': state }), config)).toBe(locked);
+  });
+
+  it('is false when not configured or missing', () => {
+    expect(isDoorLocked(makeHass({ 'sensor.oven_door_state': 'locked' }), BASE_CONFIG)).toBe(false);
+    expect(isDoorLocked(makeHass({}), config)).toBe(false);
   });
 });

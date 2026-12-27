@@ -270,3 +270,25 @@ describe('getTimerInfo: other values', () => {
     }
   );
 });
+
+describe('getTimerInfo after self-cleaning', () => {
+  const text = (door: string): string => {
+    const entity = (state: string): HassEntity => ({
+      state, attributes: {}, last_changed: iso(at('10:50:11')), last_updated: iso(at('10:50:11')),
+    });
+    const config = {
+      operation_state_entity: 'sensor.op',
+      door_state_entity: 'sensor.door_state',
+    } as SiemensOvenCardConfig;
+    const states = { 'sensor.op': entity('finished'), 'sensor.door_state': entity(door) };
+    return getTimerInfo({ language: 'en', states }, config, at('10:51:00')).text;
+  };
+
+  it('says cooling down while the door is still locked', () => {
+    expect(text('locked')).toBe('cooling down');
+  });
+
+  it('says finished once the door is unlocked', () => {
+    expect(text('closed')).toBe('finished');
+  });
+});

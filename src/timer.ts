@@ -1,4 +1,4 @@
-import { getOperationState } from './state';
+import { getOperationState, isDoorLocked } from './state';
 import type { HassEntity, HomeAssistant, SiemensOvenCardConfig, TimeSlot } from './types';
 
 const SECONDS_PER_UNIT = new Map([['s', 1], ['min', 60], ['h', 3600]]);
@@ -47,7 +47,10 @@ export function isHourFormat(totalSeconds: number): boolean {
  */
 export function getTimerInfo(hass: HomeAssistant, config: SiemensOvenCardConfig, nowMs: number): TimeSlot {
   const opState = getOperationState(hass, config);
-  if (opState === 'finished') return message('finished', 'green');
+  if (opState === 'finished') {
+    // After self-cleaning the oven keeps its door locked at first, and shows that it is cooling down.
+    return message(isDoorLocked(hass, config) ? 'cooling down' : 'finished', 'green');
+  }
   if (opState === 'offline') return message('offline', 'dim');
   if (opState !== 'run' && opState !== 'pause') return NOTHING;
 

@@ -112,7 +112,7 @@ export function getCavityTemp(hass: HomeAssistant, config: SiemensOvenCardConfig
   return isNaN(value) ? null : Math.round(value);
 }
 
-/** Returns true while the self-cleaning program is running or paused. */
+/** Returns true while the self-cleaning program is running or paused, and once it has finished. */
 export function isSelfCleaning(
   hass: HomeAssistant,
   config: SiemensOvenCardConfig,
@@ -120,7 +120,7 @@ export function isSelfCleaning(
 ): boolean {
   const program = hass.states[config.active_program_entity]?.state ?? '';
   return (
-    ACTIVE_STATES.includes(opState) &&
+    (ACTIVE_STATES.includes(opState) || opState === 'finished') &&
     normaliseProgram(program) === normaliseProgram(SELF_CLEANING_PROGRAM)
   );
 }
@@ -149,4 +149,21 @@ export function isDoorLocked(hass: HomeAssistant, config: SiemensOvenCardConfig)
   if (!config.door_state_entity) return false;
   const state = hass.states[config.door_state_entity]?.state ?? '';
   return state.split('.').pop()!.toLowerCase() === 'locked';
+}
+
+// The oven's red bar is full from about 295 °C and gone at 60 °C, going by photos of it cooling down.
+// In standby the oven stops reporting at about 60 °C, so its last value must not show a bar.
+const RESIDUAL_HEAT_EMPTY = 60;
+const RESIDUAL_HEAT_FULL = 295;
+
+/** Returns how much of the residual heat bar to fill, 0–100, or null when the oven doesn't show it. */
+export function getResidualHeat(
+  hass: HomeAssistant,
+  config: SiemensOvenCardConfig,
+  opState: OperationState
+): number | null {
+  if (opState !== 'finished' && opState !== 'inactive') return null;
+  const temp = parseFloat(hass.states[config.cavity_temp_entity]?.state ?? '');
+  if (isNaN(temp) || temp <= RESIDUAL_HEAT_EMPTY) return null;
+  return Math.min(100, ((temp - RESIDUAL_HEAT_EMPTY) / (RESIDUAL_HEAT_FULL - RESIDUAL_HEAT_EMPTY)) * 100);
 }

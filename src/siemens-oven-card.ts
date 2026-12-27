@@ -14,6 +14,7 @@ import {
   getSelfCleaningLabel,
   getSelfCleaningProgress,
   isDoorLocked,
+  getResidualHeat,
   showDetailsRow,
 } from './state';
 import type { HomeAssistant, OperationState, SiemensOvenCardConfig } from './types';
@@ -159,11 +160,12 @@ export class SiemensOvenCard extends LitElement {
     void this._tick; // Reference _tick so LitElement re-renders on interval
     const timer = getTimerInfo(this.hass, this._config, Date.now());
     const statusIcon = this._getStatusIconPath();
-    const active = isPanelActive(opState) && !cleaning;
+    // Self-cleaning has no line here while it runs, and a yellow one once it has finished
+    const line = cleaning ? (opState === 'finished' ? 'bar-cleaning' : '') : isPanelActive(opState) ? 'bar-active' : '';
     const childLock = this._isChildLockOn();
 
     return html`
-      <div class="top-bar ${active ? 'bar-active' : ''}">
+      <div class="top-bar ${line}">
         <div class="top-bar-left">
         </div>
         <div class="top-bar-right">
@@ -228,16 +230,18 @@ export class SiemensOvenCard extends LitElement {
     `;
   }
 
-  /** Self-cleaning, as on the oven: only the name, with a yellow progress line below. */
-  private _renderSelfCleaning() {
-    const progress = getSelfCleaningProgress(this.hass, this._config);
+  /** As on the oven: a red bar while it is still hot, or else the self-cleaning progress in yellow. */
+  private _renderBottomBar(opState: OperationState, cleaning: boolean) {
+    const heat = getResidualHeat(this.hass, this._config, opState);
+    if (heat !== null) return this._renderFillBar('heat', heat);
+    if (cleaning) return this._renderFillBar('cleaning', getSelfCleaningProgress(this.hass, this._config));
+    return html`<div class="bottom-bar ${isPanelActive(opState) ? 'bar-active' : ''}"></div>`;
+  }
 
+  private _renderFillBar(kind: 'heat' | 'cleaning', percent: number) {
     return html`
-      <div class="main-row cleaning-row">
-        <span class="program-label">${getSelfCleaningLabel(this.hass, this._config)}</span>
-      </div>
-      <div class="bottom-bar cleaning-bar">
-        <div class="cleaning-progress" style="width: ${progress}%"></div>
+      <div class="bottom-bar fill-bar ${kind}">
+        <div class="fill" style="width: ${percent}%"></div>
       </div>
     `;
   }
@@ -299,14 +303,18 @@ export class SiemensOvenCard extends LitElement {
           <div class="right-panel">
             ${this._renderTopBar(opState, cleaning)}
             ${cleaning
-              ? this._renderSelfCleaning()
+              ? html`
+                  <div class="main-row cleaning-row">
+                    <span class="program-label">${getSelfCleaningLabel(this.hass, this._config)}</span>
+                  </div>
+                `
               : html`
                   <div class="main-row">
                     ${this._renderZone2(opState)}
                     ${this._renderSetpoint(opState)}
                   </div>
-                  <div class="bottom-bar ${isPanelActive(opState) ? 'bar-active' : ''}"></div>
                 `}
+            ${this._renderBottomBar(opState, cleaning)}
           </div>
         </div>
         ${this._renderDetails(opState)}
@@ -379,6 +387,10 @@ export class SiemensOvenCard extends LitElement {
 
     .top-bar.bar-active {
       border-bottom: 2px solid #009fe3;
+    }
+
+    .top-bar.bar-cleaning {
+      border-bottom: 2px solid #f5e14b;
     }
 
     .top-bar-left {
@@ -530,16 +542,21 @@ export class SiemensOvenCard extends LitElement {
       text-align: center;
     }
 
-    .bottom-bar.cleaning-bar {
-      border-bottom: 2px solid #f5e14b;
+    /* ── Progress and residual heat: a thin line with a thicker bar on it ── */
+
+    .fill-bar.cleaning { --bar-color: #f5e14b; }
+    .fill-bar.heat { --bar-color: #ff2a1a; }
+
+    .fill-bar {
+      border-bottom: 2px solid var(--bar-color);
     }
 
-    .cleaning-progress {
+    .fill-bar .fill {
       position: absolute;
       left: 0;
       bottom: 0;
       height: 6px;
-      background: #f5e14b;
+      background: var(--bar-color);
     }
 
     /* ── Details row ── */

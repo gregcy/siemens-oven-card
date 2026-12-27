@@ -83,12 +83,14 @@ Rename each entity ID to match your oven. Find them in **Developer Tools → Sta
 | Running, no timer | time running | nothing |
 | Paused, timer set | time left, amber, frozen | time left, amber, frozen |
 | Paused, no timer | time running, amber, frozen | "paused", amber |
-| Finished | "finished" | "finished" |
+| Finished | "finished", or "cooling down" while the door is locked | "finished" |
 | The integration can't reach the oven | "offline" | "offline" |
 
 The cloud integration reports the running time in whole minutes only, so the card doesn't show it.
 
 During self-cleaning the card looks like the oven's display: the name and level, and a yellow progress line.
+
+After any program, and while the oven is off, a red bar shows the remaining heat until the oven has cooled to 60 °C.
 
 ## Notes
 

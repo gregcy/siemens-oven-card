@@ -12,6 +12,7 @@ import {
   getSelfCleaningLabel,
   getSelfCleaningProgress,
   isDoorLocked,
+  getResidualHeat,
 } from '../src/state';
 import type { HomeAssistant, SiemensOvenCardConfig } from '../src/types';
 
@@ -291,13 +292,14 @@ describe('self-cleaning', () => {
   const CLOUD = 'Cooking.Oven.Program.Cleaning.Pyrolysis';
   const config = { ...BASE_CONFIG, cleaning_level_entity: 'select.oven_pyrolysis_level' };
 
-  it.each([LOCAL, CLOUD])('recognises %s while running or paused', (program) => {
+  it.each([LOCAL, CLOUD])('recognises %s while running, paused or finished', (program) => {
     const hass = makeHass({ 'sensor.oven_active_program': program });
     expect(isSelfCleaning(hass, BASE_CONFIG, 'run')).toBe(true);
     expect(isSelfCleaning(hass, BASE_CONFIG, 'pause')).toBe(true);
+    expect(isSelfCleaning(hass, BASE_CONFIG, 'finished')).toBe(true);
   });
 
-  it.each(['finished', 'inactive', 'ready', 'offline'] as const)('is false in state %s', (opState) => {
+  it.each(['inactive', 'ready', 'offline'] as const)('is false in state %s', (opState) => {
     expect(isSelfCleaning(makeHass({ 'sensor.oven_active_program': LOCAL }), BASE_CONFIG, opState)).toBe(false);
   });
 
@@ -352,5 +354,33 @@ describe('isDoorLocked', () => {
   it('is false when not configured or missing', () => {
     expect(isDoorLocked(makeHass({ 'sensor.oven_door_state': 'locked' }), BASE_CONFIG)).toBe(false);
     expect(isDoorLocked(makeHass({}), config)).toBe(false);
+  });
+});
+
+// Measured from photos of the oven's red bar while it cooled down, 2026-12-27
+describe('getResidualHeat', () => {
+  const heat = (temp: string, opState: Parameters<typeof getResidualHeat>[2] = 'inactive') =>
+    getResidualHeat(makeHass({ 'sensor.oven_currentcavitytemperature': temp }), BASE_CONFIG, opState);
+
+  it.each([
+    ['475.0', 100],
+    ['346.0', 100],
+    ['233.0', 74],
+    ['151.0', 39],
+  ])('at %s °C matches the oven: %d%%', (temp, percent) => {
+    expect(Math.abs(heat(temp)! - percent)).toBeLessThan(1);
+  });
+
+  it.each(['60.0', '60', '17.0', 'unknown', 'unavailable'])('shows nothing at %s', (temp) => {
+    expect(heat(temp)).toBeNull();
+  });
+
+  it('shows once a program has finished, and when the oven is off', () => {
+    expect(heat('200', 'finished')).not.toBeNull();
+    expect(heat('200', 'inactive')).not.toBeNull();
+  });
+
+  it.each(['run', 'pause', 'ready', 'offline'] as const)('shows nothing in state %s', (opState) => {
+    expect(heat('200', opState)).toBeNull();
   });
 });
